@@ -1,0 +1,3 @@
+# Nothing generated is ignored on purpose: session.log (the raw audit trail) is
+# committed by design, per docs/superpowers/specs/2026-11-27-ssh-scaffold-design.md.
+# Add entries only for editor droppings / OS junk, and never for session.log.
