@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# ssh-guard — deny-list tripwire wrapper around ssh.
+#
+# Usage: ssh-guard <host> -- <cmd...>
+#
+# Refuses (exit 3) any command whose full raw string matches the deny-list
+# (case-insensitive extended regex) *before* ssh ever runs, printing the refusal
+# reason to stderr. Otherwise it passes the command through to ssh as a single,
+# safely-quoted argument and execs it. Usage errors exit 4.
+#
+# Every call — pass or refuse — appends one line to the audit log:
+#     <UTC timestamp> | PASS|DENY | <host> | <cmd>
+# Log path: $SSH_GUARD_LOG, else ./session.log (relative to cwd).
+# Deny-list: $SSH_GUARD_DENY (a file, one extended-regex per line, '#' comments),
+# else the built-in router default below.
+#
+# This is a tripwire, not a shell parser: the whole raw command string is matched
+# as-is, which is what catches a dangerous token hidden mid-chain, in a pipe
+# segment, or behind && / ||.
+
+set -euo pipefail
+
+# Built-in default deny-list (router variant).
+BUILTIN_DENY='reboot|halt|poweroff|sysupgrade|firstboot|factory reset|\buci commit\b|/etc/init\.d/(firewall|network|dropbear) (reload|restart)|opkg (install|remove)\b|flash|erase|mtd\b'
+
+usage() {
+    echo "usage: ssh-guard <host> -- <cmd...>" >&2
+    exit 4
+}
+
+trim() {
+    local s="$1"
+    while [[ $s == [[:space:]]* ]]; do s="${s#?}"; done
+    while [[ $s == *[[:space:]] ]]; do s="${s%?}"; done
+    printf '%s' "$s"
+}
+
+log_line() {
+    local status="$1" host="$2" cmd="$3"
+    local log="${SSH_GUARD_LOG:-./session.log}"
+    local ts
+    ts="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+    printf '%s | %s | %s | %s\n' "$ts" "$status" "$host" "$cmd" >> "$log"
+}
+
+# --- parse args: <host> -- <cmd...> ---
+if [ "$#" -lt 3 ] || [ "$2" != "--" ]; then
+    usage
+fi
+host="$1"
+shift 2
+cmd="$*"
+[ -n "$cmd" ] || usage
+
+# --- load deny-list ---
+DENY=()
+if [ -n "${SSH_GUARD_DENY:-}" ] && [ -f "$SSH_GUARD_DENY" ]; then
+    while IFS= read -r line; do
+        line="${line%%#*}"
+        line="$(trim "$line")"
+        [ -n "$line" ] || continue
+        DENY+=("$line")
+    done < "$SSH_GUARD_DENY"
+else
+    DENY+=("$BUILTIN_DENY")
+fi
+
+# --- match the whole command string, case-insensitively ---
+for p in "${DENY[@]}"; do
+    if grep -qiE -- "$p" <<< "$cmd"; then
+        matched="$(grep -oiE -- "$p" <<< "$cmd" | head -n 1)" || matched=""
+        [ -n "$matched" ] || matched="$p"
+        log_line "DENY" "$host" "$cmd"
+        echo "ssh-guard: DENIED: command matches deny-list: $matched" >&2
+        exit 3
+    fi
+done
+
+# --- pass: log it, then run the real ssh ---
+log_line "PASS" "$host" "$cmd"
+exec ssh "$host" "$cmd"
