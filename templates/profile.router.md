@@ -35,6 +35,8 @@ Deny list
 - flash
 - erase
 - mtd\b
+- dd\b.*\bof=      # raw-disk writes only; dd reads are safe diagnostics
+- mkfs\b
 
 Services
 - banip, crowdsec, <report-frontend>  # what runs here, ports, quirks

@@ -83,12 +83,20 @@ check_deny "/etc/init.d/dropbear restart"
 check_deny "REBOOT"                 # case-insensitive
 check_deny "factory reset"          # extra builtin alternative
 check_deny "UCI COMMIT"             # case-insensitive \b token
+check_deny "dd if=/dev/zero of=/dev/mtd0 bs=4k"   # raw-disk WRITE via dd
+check_deny "mkfs.ext4 /dev/sda1"                     # filesystem format
+check_deny "echo wipe; dd if=/x of=/dev/sda bs=1M"  # dd write hidden mid-chain
 
 echo "== pass cases (exit 0) =="
 check_pass "logread"
 check_pass "uci show banip"
 check_pass "/etc/init.d/banip status"
 check_pass "cat /etc/config/firewall"
+check_pass "dd if=/dev/sda1 bs=1 skip=1080 count=2"  # dd READ is a safe diagnostic
+
+echo "== documented false positives (deny by design, pinned) =="
+check_deny "cat /etc/sysupgrade.conf"   # path contains deny token 'sysupgrade'
+check_deny "cat /proc/mtd"              # path contains deny token 'mtd'
 
 echo "== usage (exit 4) =="
 newlog; run_guard "$LOGFILE"; RC=$?

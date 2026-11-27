@@ -21,7 +21,12 @@
 set -euo pipefail
 
 # Built-in default deny-list (router variant).
-BUILTIN_DENY='reboot|halt|poweroff|sysupgrade|firstboot|factory reset|\buci commit\b|/etc/init\.d/(firewall|network|dropbear) (reload|restart)|opkg (install|remove)\b|flash|erase|mtd\b'
+# `dd\b.*\bof=` targets raw-disk WRITES only (dd reads are safe diagnostics).
+# Known false positives, accepted by design: `cat /etc/sysupgrade.conf`,
+# `cat /proc/mtd` — reads of paths whose names collide with deny tokens.
+# Trade-off is deliberate: a lockout-capable command slipping through costs
+# far more than a blocked read of a config file whose content is documented.
+BUILTIN_DENY='reboot|halt|poweroff|sysupgrade|firstboot|factory reset|\buci commit\b|/etc/init\.d/(firewall|network|dropbear) (reload|restart)|opkg (install|remove)\b|flash|erase|mtd\b|dd\b.*\bof=|mkfs\b'
 
 usage() {
     echo "usage: ssh-guard <host> -- <cmd...>" >&2
