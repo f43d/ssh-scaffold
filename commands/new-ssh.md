@@ -87,6 +87,10 @@ Do this in order, pausing for the user where noted:
 6. **Fill the host repo.** The clone ships the full scaffold (`bin/ssh-guard`,
    `AGENTS.md`, `templates/`, `README.md`, `install.sh`, `tests/` — keep what it
    ships). Confirm `bin/ssh-guard` is present — if not, STOP. Then:
+   - Copy `templates/opencode.ssh-workspace.jsonc` → `opencode.jsonc` (the
+     per-host workspace guardrails) and `templates/AGENTS.ssh-workspace.md` →
+     `AGENTS.md`, overwriting the scaffold's dev-oriented `AGENTS.md`. Both copy
+     over the in-repo `templates/*` source, not inline content.
    - Ask class → copy `templates/profile.router.md` or `templates/profile.server.md`
      to `profile.md`; fill `Host`/`IP`/`Port`/`User`/`Key` (`Key: ~/.ssh/<host>_agent`,
      or the existing key in case (b)) from the SSH facts.
