@@ -37,6 +37,15 @@ Copies `bin/ssh-guard` → `~/.local/bin/ssh-guard` (chmod +x), the skill →
 `~/.config/opencode/commands/new-ssh.md`. Add `--cross-tool` to also copy the
 skill to `~/.agents/skills/ssh-session/SKILL.md`. Idempotent — safe to re-run.
 
+## Guardrails: forcing remote access through `ssh-guard`
+
+`opencode.jsonc` (this repo) and `templates/opencode.ssh-workspace.jsonc`
+(scaffolded into each per-host workspace) hard-deny raw `ssh`/`scp`/`sftp`/
+`rsync` and `.ssh` reads at the policy level, so every remote command must go
+through `ssh-guard <host> -- <cmd>`. To enforce the same outside a scaffold
+workspace, copy the `policies` block into your global
+`~/.config/opencode/opencode.jsonc` — global policies outrank project ones.
+
 ## Manual steps (you run these — the agent cannot)
 
 These are the one manual half of the standing-access model. The agent prints the
