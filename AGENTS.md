@@ -10,10 +10,10 @@ plus `bin/ssh-guard` are the file set each per-host repo starts from.
   through it (`ssh-guard <host> -- <cmd>`).
 - `templates/` — the per-host file set: `profile.router.md`, `profile.server.md`,
   `HANDOFF.md`, `journal-entry.md`.
-- `skill/ssh-session/SKILL.md` — source for the global `ssh-session` skill.
-- `command/new-ssh.md` — the `/new-ssh` command (OpenCode).
+- `skills/ssh-session/SKILL.md` — source for the global `ssh-session` skill.
+- `commands/new-ssh.md` — the `/new-ssh` command (OpenCode).
 - `install.sh` — copies the three deliverables into their global homes
-  (`~/.local/bin/`, `~/.agents/skills/ssh-session/`, `~/.config/opencode/command/`).
+  (`~/.local/bin/`, `~/.config/opencode/skills/ssh-session/`, `~/.config/opencode/commands/`).
 - `tests/` — plain-bash harnesses (no network; `ssh` is stubbed).
 - `session.log` is **committed by design** — it is the audit trail. Ignore
   nothing generated; add `.gitignore` entries only for editor droppings.

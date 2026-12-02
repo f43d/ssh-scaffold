@@ -1,40 +1,72 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# install.sh — copy the scaffold's three deliverables into their global homes.
-# Idempotent: re-running overwrites the same bytes, so a second run is a no-op.
+# install.sh — copy the scaffold's three deliverables into their OpenCode V2
+# global homes. Idempotent: re-running overwrites the same bytes (no error).
 #
-#   bin/ssh-guard              -> ~/.local/bin/ssh-guard                 (chmod +x)
-#   skill/ssh-session/SKILL.md -> ~/.agents/skills/ssh-session/SKILL.md
-#   command/new-ssh.md         -> ~/.config/opencode/command/new-ssh.md
+#   bin/ssh-guard                  -> $HOME/.local/bin/ssh-guard
+#   skills/ssh-session/SKILL.md    -> $HOME/.config/opencode/skills/ssh-session/SKILL.md
+#   commands/new-ssh.md            -> $HOME/.config/opencode/commands/new-ssh.md
+#   skills/ssh-session/SKILL.md    -> $HOME/.agents/skills/ssh-session/SKILL.md  (--cross-tool only)
 #
-# The skill and command are produced by later build tasks; if either is absent
-# this script warns and continues (never fails), so it stays re-runnable both
-# during the build and after those tasks land.
+# Before writing, remove the legacy singular OpenCode paths
+# ($HOME/.config/opencode/command/new-ssh.md, $HOME/.config/opencode/skill/ssh-session/)
+# so V2 never sees a singular/plural ID collision. The skill and command docs are
+# warn-if-absent-and-continue, so the script stays re-runnable mid-build.
+
+CROSS_TOOL=0
+for arg in "$@"; do
+    case "$arg" in
+        --cross-tool) CROSS_TOOL=1 ;;
+        *) echo "usage: install.sh [--cross-tool]" >&2; exit 2 ;;
+    esac
+done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# --- ssh-guard (always present — Task 1) ---
+# --- legacy singular cleanup (V1 OpenCode paths — avoid V2 ID collision) ---
+if [ -f "$HOME/.config/opencode/command/new-ssh.md" ]; then
+    echo "warn: removing legacy singular command $HOME/.config/opencode/command/new-ssh.md" >&2
+    rm -f -- "$HOME/.config/opencode/command/new-ssh.md"
+fi
+if [ -d "$HOME/.config/opencode/skill/ssh-session" ]; then
+    echo "warn: removing legacy singular skill dir $HOME/.config/opencode/skill/ssh-session" >&2
+    rm -rf -- "$HOME/.config/opencode/skill/ssh-session"
+fi
+
+# --- ssh-guard (always present) ---
 mkdir -p "$HOME/.local/bin"
 install -m 0755 "$SCRIPT_DIR/bin/ssh-guard" "$HOME/.local/bin/ssh-guard"
 echo "installed bin/ssh-guard -> $HOME/.local/bin/ssh-guard"
 
-# --- ssh-session skill (Task 3 — warn if absent) ---
-if [ -f "$SCRIPT_DIR/skill/ssh-session/SKILL.md" ]; then
-    mkdir -p "$HOME/.agents/skills/ssh-session"
-    install -m 0644 "$SCRIPT_DIR/skill/ssh-session/SKILL.md" \
-        "$HOME/.agents/skills/ssh-session/SKILL.md"
-    echo "installed skill/ssh-session/SKILL.md -> $HOME/.agents/skills/ssh-session/SKILL.md"
+# --- ssh-session skill (warn if absent) ---
+if [ -f "$SCRIPT_DIR/skills/ssh-session/SKILL.md" ]; then
+    mkdir -p "$HOME/.config/opencode/skills/ssh-session"
+    install -m 0644 "$SCRIPT_DIR/skills/ssh-session/SKILL.md" \
+        "$HOME/.config/opencode/skills/ssh-session/SKILL.md"
+    echo "installed skills/ssh-session/SKILL.md -> $HOME/.config/opencode/skills/ssh-session/SKILL.md"
 else
-    echo "warn: skill/ssh-session/SKILL.md not present yet (skipping — re-run after it lands)" >&2
+    echo "warn: skills/ssh-session/SKILL.md not present yet (skipping — re-run after it lands)" >&2
 fi
 
-# --- /new-ssh command (Task 4 — warn if absent) ---
-if [ -f "$SCRIPT_DIR/command/new-ssh.md" ]; then
-    mkdir -p "$HOME/.config/opencode/command"
-    install -m 0644 "$SCRIPT_DIR/command/new-ssh.md" \
-        "$HOME/.config/opencode/command/new-ssh.md"
-    echo "installed command/new-ssh.md -> $HOME/.config/opencode/command/new-ssh.md"
+# --- /new-ssh command (warn if absent) ---
+if [ -f "$SCRIPT_DIR/commands/new-ssh.md" ]; then
+    mkdir -p "$HOME/.config/opencode/commands"
+    install -m 0644 "$SCRIPT_DIR/commands/new-ssh.md" \
+        "$HOME/.config/opencode/commands/new-ssh.md"
+    echo "installed commands/new-ssh.md -> $HOME/.config/opencode/commands/new-ssh.md"
 else
-    echo "warn: command/new-ssh.md not present yet (skipping — re-run after it lands)" >&2
+    echo "warn: commands/new-ssh.md not present yet (skipping — re-run after it lands)" >&2
+fi
+
+# --- cross-tool skill copy (--cross-tool only) ---
+if [ "$CROSS_TOOL" -eq 1 ]; then
+    if [ -f "$SCRIPT_DIR/skills/ssh-session/SKILL.md" ]; then
+        mkdir -p "$HOME/.agents/skills/ssh-session"
+        install -m 0644 "$SCRIPT_DIR/skills/ssh-session/SKILL.md" \
+            "$HOME/.agents/skills/ssh-session/SKILL.md"
+        echo "installed skills/ssh-session/SKILL.md -> $HOME/.agents/skills/ssh-session/SKILL.md"
+    else
+        echo "warn: skills/ssh-session/SKILL.md not present yet (skipping cross-tool copy)" >&2
+    fi
 fi

@@ -14,10 +14,10 @@ durable journal entry in a per-host git repo.
 - `templates/` — the per-host file set `/new-ssh` copies: `profile.router.md` /
   `profile.server.md` (connection + SAFE_PATHS + Privileged + Deny list +
   Services + Quirks), `HANDOFF.md`, and a journal entry template.
-- `skill/ssh-session/` — the global skill that reads the profile + handoff,
+- `skills/ssh-session/` — the global skill that reads the profile + handoff,
   greps `journal/` for open items, enforces plan/go, and writes the session-end
   journal entry.
-- `command/new-ssh.md` — the `/new-ssh <host>` command (scaffold or reopen a
+- `commands/new-ssh.md` — the `/new-ssh <host>` command (scaffold or reopen a
   per-host repo).
 
 `/new-ssh <host>` clones this repo into `~/work/<host>/`, re-initializes git,
@@ -33,8 +33,9 @@ bash install.sh
 ```
 
 Copies `bin/ssh-guard` → `~/.local/bin/ssh-guard` (chmod +x), the skill →
-`~/.agents/skills/ssh-session/SKILL.md`, and the command →
-`~/.config/opencode/command/new-ssh.md`. Idempotent — safe to re-run.
+`~/.config/opencode/skills/ssh-session/SKILL.md`, and the command →
+`~/.config/opencode/commands/new-ssh.md`. Add `--cross-tool` to also copy the
+skill to `~/.agents/skills/ssh-session/SKILL.md`. Idempotent — safe to re-run.
 
 ## Manual steps (you run these — the agent cannot)
 
