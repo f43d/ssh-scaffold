@@ -1,3 +1,6 @@
+> Status: Historical Design Archive
+> Superseded by the V2 hardening plan; do not treat as active spec — read-only.
+
 # ssh-scaffold Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

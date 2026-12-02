@@ -1,3 +1,6 @@
+> Status: Historical Design Archive
+> Superseded by the V2 hardening plan; do not treat as active spec — read-only.
+
 # ssh-scaffold — Design
 
 Date: 2026-11-27
