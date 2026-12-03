@@ -24,7 +24,8 @@
     { "action": "tool.use", "resource": "shell:sftp *", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:rsync *", "effect": "deny" },
     { "action": "tool.use", "resource": "read:*/.ssh/*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:git push --force *", "effect": "deny" }
+    { "action": "tool.use", "resource": "shell:git push --force *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push -f *", "effect": "deny" }
   ],
 
   "compaction": {

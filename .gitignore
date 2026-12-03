@@ -1,3 +1,14 @@
-# Nothing generated is ignored on purpose: session.log (the raw audit trail) is
-# committed by design, per docs/superpowers/specs/2026-11-27-ssh-scaffold-design.md.
-# Add entries only for editor droppings / OS junk, and never for session.log.
+# Local overrides and generated secrets are ignored. `session.log` (the raw
+# audit trail) stays committed by design — the `!session.log` exception below
+# overrides `*.log`.
+CLAUDE.local.md
+AGENTS.override.md
+opencode.local.jsonc
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.log
+!session.log
+.superpowers/

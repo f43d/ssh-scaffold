@@ -1,6 +1,5 @@
 > Status: Historical Design Archive
 > Superseded by the V2 hardening plan; do not treat as active spec — read-only.
-
 # ssh-scaffold Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -15,7 +14,7 @@
 
 ## Global Constraints
 
-- Control plane is `192.168.1.95` (agent-lxc); router is `192.168.1.1` (ImmortalWrt, Dropbear, root-only). Never touch the PVE host; never run `pvesh`/`pct`/`qm`.
+- Control plane is `<CONTROL_PLANE_IP>` (agent-lxc); router is `<ROUTER_IP>` (ImmortalWrt, Dropbear, root-only). Never touch the PVE host; never run `pvesh`/`pct`/`qm`.
 - Global opencode policies already deny `sudo`, `rm -rf`, `reboot`, `shutdown`, `dd`, `mkfs` — the wrapper adds the *inside-SSH* deny-list the policies cannot see.
 - Privileged ops (anything on the host profile's Privileged list) are **user-run only**, printed as copy-paste blocks; agent verifies afterwards with read-only checks.
 - Session-end ritual: agent commits locally, asks about push, never pushes unasked.
@@ -97,7 +96,7 @@
   - `templates/profile.server.md`: same fields, `User: agent`, `SAFE_PATHS` defaults (`/home/agent`, `/var/log`, `/proc`, `/etc/os-release`), Privileged list with `sudo …` placeholder marked *user-run only*.
   - `templates/HANDOFF.md`: sections *Now working on / Open items / Host health / Conventions & gotchas / Last session pointer*.
   - `templates/journal-entry.md`: the frontmatter + fixed headings (`Symptom/Diagnosis/Root cause/Fix/Verification/Faults hit`) exactly as the spec's example.
-  - `README.md`: what this repo is, how `/new-ssh` uses it, the manual key-add steps for router (dropbear `authorized_keys` with `192.168.1.95` from-restriction) and server (`authorized_keys`), manual revoke/teardown commands (documented, not scripted — spec decision), install instructions.
+  - `README.md`: what this repo is, how `/new-ssh` uses it, the manual key-add steps for router (dropbear `authorized_keys` with `<CONTROL_PLANE_IP>` from-restriction) and server (`authorized_keys`), manual revoke/teardown commands (documented, not scripted — spec decision), install instructions.
 - [ ] **Step 2: Write `install.sh`** — idempotent: copies `bin/ssh-guard` → `~/.local/bin/ssh-guard` (chmod +x), `skill/ssh-session/SKILL.md` → `~/.agents/skills/ssh-session/SKILL.md`, `command/new-ssh.md` → `~/.config/opencode/command/new-ssh.md`. Prints each copy. Safe to re-run.
 - [ ] **Step 3: Verify** — run `bash install.sh` twice; second run must succeed and be a no-op diff. `ssh-guard` on `PATH` check: `~/.local/bin/ssh-guard router -- 'logread'` with stubbed ssh prints command.
 - [ ] **Step 4: Commit** — `git add -A && git commit -m "feat: scaffold templates, install.sh, README"`.
@@ -142,7 +141,7 @@
 - [ ] **Step 1: Write `command/new-ssh.md`** — frontmatter `description: Scaffold or reopen a per-host SSH session repo and start a guarded ssh-session`. Body mirrors `/new-project`'s numbered-with-STOPs style:
   1. If `~/work/<host>` exists (a *reopen*): read profile + HANDOFF + `status: open` journal items, print status, hand off to the `ssh-session` skill. STOP.
   2. If host already in `~/.ssh/config` (b): reuse entry + key (do NOT generate `<host>_agent`); continue to step 4.
-  3. Full path (c): if `~/.ssh/<host>_agent` missing → `ssh-keygen -t ed25519 -C "<host>-agent-key" -N "" -f ~/.ssh/<host>_agent`; print `.pub` + the exact manual add instructions (router: dropbear path `/etc/dropbear/authorized_keys`, `chmod 600`, from-restriction `192.168.1.95` if supported; server: `authorized_keys`); STOP until user confirms.
+  3. Full path (c): if `~/.ssh/<host>_agent` missing → `ssh-keygen -t ed25519 -C "<host>-agent-key" -N "" -f ~/.ssh/<host>_agent`; print `.pub` + the exact manual add instructions (router: dropbear path `/etc/dropbear/authorized_keys`, `chmod 600`, from-restriction `<CONTROL_PLANE_IP>` if supported; server: `authorized_keys`); STOP until user confirms.
   4. Register host in `~/.ssh/config` if absent (BatchMode, IdentitiesOnly, ConnectTimeout 5, ServerAliveInterval 15, StrictHostKeyChecking accept-new) — never duplicate an existing entry; verify `ssh <host> 'echo ok'`.
   5. Scaffold repo: `git clone` ssh-scaffold → `~/work/<host>`, `rm -r .git && git init -b main`, remote `git@github.com:f43d/<host>.git` via `~/.ssh/<host>_deploy` deploy key (generate + STOP for user to add with write access, same as `/new-project` step 1). Class question: ask router or server; copy matching `templates/profile.*.md` → `profile.md`, fill Host/IP/Key, ask for the Services list (must-have) and SAFE_PATHS adjustments.
   6. Copy `bin/ssh-guard` into the host repo (it ships in the scaffold clone already — verify present, else stop).
@@ -161,7 +160,7 @@
 - Modify: none in scaffold (findings may feed back: deny-list gaps, dropbear quirks → update Task 1–3 files if found)
 
 **Interfaces:**
-- Consumes: everything above; the real router at `192.168.1.1`.
+- Consumes: everything above; the real router at `<ROUTER_IP>`.
 
 **Steps:**
 

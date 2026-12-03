@@ -51,7 +51,7 @@ Do this in order, pausing for the user where noted:
    Print `~/.ssh/<host>_agent.pub` and the exact manual add for the class, then
    STOP until the user confirms:
    - **router** (Dropbear): `cat >> /etc/dropbear/authorized_keys`, then `chmod 600`;
-     if the build supports it, prefix the key line with `from="192.168.1.95"` so only
+     if the build supports it, prefix the key line with `from="<CONTROL_PLANE_IP>"` so only
      the control plane can use it.
    - **server**: append to the `agent` user's `~/.ssh/authorized_keys`, `chmod 600`.
    The `-C "<host>-agent-key"` comment is load-bearing (README's revoke-by-comment

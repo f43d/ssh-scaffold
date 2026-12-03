@@ -12,3 +12,4 @@ status: resolved | workaround | open
 ## Fix           — exact commands/config changes applied, verbatim
 ## Verification  — how it was proven (incl. reboot survival if relevant)
 ## Faults hit    — dead ends, surprises, "don't do this again"
+> Never store passwords, keys, or secrets in this file.

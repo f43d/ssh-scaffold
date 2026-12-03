@@ -1,0 +1,7 @@
+# Rule / config / guardrail paths.
+opencode.jsonc @f43d
+AGENTS.md @f43d
+bin/ssh-guard @f43d
+install.sh @f43d
+templates/opencode.ssh-workspace.jsonc @f43d
+templates/AGENTS.ssh-workspace.md @f43d

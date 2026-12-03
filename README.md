@@ -1,7 +1,7 @@
 # ssh-scaffold
 
 A template repo that gives an AI coding agent safe, journaled SSH access to
-remote hosts — the ImmortalWrt router at `192.168.1.1` first, then VPS/LXC app
+remote hosts — the ImmortalWrt router at `<ROUTER_IP>` first, then VPS/LXC app
 hosts. Every remote command routes through `ssh-guard` (a deny-list tripwire),
 state changes run behind a printed plan + explicit `go`, and every fix leaves a
 durable journal entry in a per-host git repo.
@@ -57,15 +57,15 @@ The router is root-only and runs Dropbear; its authorized keys live at
 `/etc/dropbear/authorized_keys` (one key per line, `chmod 600`):
 
 ```
-ssh root@192.168.1.1 "cat >> /etc/dropbear/authorized_keys" < ~/.ssh/<host>_agent.pub
-ssh root@192.168.1.1 "chmod 600 /etc/dropbear/authorized_keys"
+ssh root@<ROUTER_IP> "cat >> /etc/dropbear/authorized_keys" < ~/.ssh/<host>_agent.pub
+ssh root@<ROUTER_IP> "chmod 600 /etc/dropbear/authorized_keys"
 ```
 
 If your Dropbear build supports the `from=` restriction, add it as the key
-option on the same line so only the control plane (`192.168.1.95`) can use it:
+option on the same line so only the control plane (`<CONTROL_PLANE_IP>`) can use it:
 
 ```
-from="192.168.1.95" ssh-ed25519 AAAA… <host>-agent-key
+from="<CONTROL_PLANE_IP>" ssh-ed25519 AAAA… <host>-agent-key
 ```
 
 ### Key add — server (LXC/VPS)
@@ -85,7 +85,7 @@ a host's access, delete its key line from the target's authorized-keys file:
 
 ```
 # Router
-ssh root@192.168.1.1 "sed -i '/<host>-agent-key/d' /etc/dropbear/authorized_keys"
+ssh root@<ROUTER_IP> "sed -i '/<host>-agent-key/d' /etc/dropbear/authorized_keys"
 
 # Server
 ssh <host> "sed -i '/<host>-agent-key/d' ~/.ssh/authorized_keys"

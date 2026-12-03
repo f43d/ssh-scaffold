@@ -1,9 +1,11 @@
 Host: <alias in ~/.ssh/config>
-IP: 192.168.x.x
+IP: 192.0.2.10
 Port: 22
 User: agent
 Key: ~/.ssh/<host>_agent
 Class: server
+
+> Never store passwords, keys, or secrets in this file.
 
 SAFE_PATHS
 - /home/agent

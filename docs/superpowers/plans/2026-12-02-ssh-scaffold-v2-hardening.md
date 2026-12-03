@@ -14,7 +14,7 @@
 
 - Prose in English, terse, numbered steps, STOP where the user must act.
 - `bin/ssh-guard`, `install.sh`, and every `tests/*.sh` must be Bash with `set -euo pipefail`.
-- **No real internal IPs in any edited/created file.** Use `<ROUTER_IP>` / `<CONTROL_PLANE_IP>` or RFC 5737 (`192.0.2.x`, `198.51.100.x`, `203.0.113.x`). The two real values (`192.168.1.1`, `192.168.1.95`) must be **removed** from the repo (D1).
+- **No real internal IPs in any edited/created file.** Use `<ROUTER_IP>` / `<CONTROL_PLANE_IP>` or RFC 5737 (`192.0.2.x`, `198.51.100.x`, `203.0.113.x`). The two real internal IPs (the router and the control plane) must be **removed** from the repo (D1).
 - No credentials, tokens, private keys, or `.env` contents committed. `session.log` stays committed by design.
 - Root `AGENTS.md` ≤ 110 lines and ≤ 2.5 KB; `templates/AGENTS.ssh-workspace.md` ≤ 60 lines; `skills/ssh-session/SKILL.md` ≤ 3 KB.
 - `bin/ssh-guard` interface is unchanged: `ssh-guard <host> -- <cmd...>` only (exit 3/0/4). There are **no** read-only/dry-run/allowlist flags (confirmed in audit) — do not invent any.
