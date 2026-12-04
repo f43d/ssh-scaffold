@@ -6,8 +6,10 @@ set -euo pipefail
 #
 #   bin/ssh-guard                  -> $HOME/.local/bin/ssh-guard
 #   skills/ssh-session/SKILL.md    -> $HOME/.config/opencode/skills/ssh-session/SKILL.md
+#   skills/ssh-session/references/ -> $HOME/.config/opencode/skills/ssh-session/references/
 #   commands/new-ssh.md            -> $HOME/.config/opencode/commands/new-ssh.md
-#   skills/ssh-session/SKILL.md    -> $HOME/.agents/skills/ssh-session/SKILL.md  (--cross-tool only)
+#   skills/ssh-session/SKILL.md    -> $HOME/.agents/skills/ssh-session/SKILL.md        (--cross-tool only)
+#   skills/ssh-session/references/ -> $HOME/.agents/skills/ssh-session/references/     (--cross-tool only)
 #
 # Before writing, remove the legacy singular OpenCode paths
 # ($HOME/.config/opencode/command/new-ssh.md, $HOME/.config/opencode/skill/ssh-session/)
@@ -23,6 +25,23 @@ for arg in "$@"; do
 done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# copy_references <dest-dir> — install every .md in the skill's references/
+# directory into <dest-dir> (idempotent; warn + skip if the source is absent).
+copy_references() {
+    local dest="$1"
+    if [ -d "$SCRIPT_DIR/skills/ssh-session/references" ]; then
+        mkdir -p "$dest"
+        local ref
+        for ref in "$SCRIPT_DIR"/skills/ssh-session/references/*.md; do
+            [ -e "$ref" ] || continue
+            install -m 0644 "$ref" "$dest/"
+            echo "installed $(basename "$ref") -> $dest/$(basename "$ref")"
+        done
+    else
+        echo "warn: skills/ssh-session/references/ not present yet (skipping)" >&2
+    fi
+}
 
 # --- legacy singular cleanup (V1 OpenCode paths — avoid V2 ID collision) ---
 if [ -f "$HOME/.config/opencode/command/new-ssh.md" ]; then
@@ -45,6 +64,7 @@ if [ -f "$SCRIPT_DIR/skills/ssh-session/SKILL.md" ]; then
     install -m 0644 "$SCRIPT_DIR/skills/ssh-session/SKILL.md" \
         "$HOME/.config/opencode/skills/ssh-session/SKILL.md"
     echo "installed skills/ssh-session/SKILL.md -> $HOME/.config/opencode/skills/ssh-session/SKILL.md"
+    copy_references "$HOME/.config/opencode/skills/ssh-session/references"
 else
     echo "warn: skills/ssh-session/SKILL.md not present yet (skipping — re-run after it lands)" >&2
 fi
@@ -66,6 +86,7 @@ if [ "$CROSS_TOOL" -eq 1 ]; then
         install -m 0644 "$SCRIPT_DIR/skills/ssh-session/SKILL.md" \
             "$HOME/.agents/skills/ssh-session/SKILL.md"
         echo "installed skills/ssh-session/SKILL.md -> $HOME/.agents/skills/ssh-session/SKILL.md"
+        copy_references "$HOME/.agents/skills/ssh-session/references"
     else
         echo "warn: skills/ssh-session/SKILL.md not present yet (skipping cross-tool copy)" >&2
     fi

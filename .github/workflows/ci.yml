@@ -1,0 +1,22 @@
+name: CI
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run ssh-guard test harness
+        run: bash tests/test-ssh-guard.sh
+
+      - name: Run install + integrity suite
+        run: bash tests/test-install-and-integrity.sh
+
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
+      - name: Lint shell scripts
+        run: shellcheck bin/ssh-guard install.sh tests/*.sh

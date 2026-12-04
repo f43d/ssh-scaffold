@@ -5,9 +5,26 @@
 # real SSH happens. Asserts exit codes (3=deny, 0=pass, 4=usage), stdout/stderr,
 # and that every pass/refuse call appends one audit-log line shaped
 # `<UTC ts> | PASS|DENY | <host> | <cmd>`.
+#
+# Usage:
+#   bash tests/test-ssh-guard.sh                 # run everything
+#   bash tests/test-ssh-guard.sh --filter <pat>  # run only cases whose NAME
+#                                                # contains <pat> (case-sensitive)
 
-set -u
+set -euo pipefail
 unset SSH_GUARD_LOG SSH_GUARD_DENY 2>/dev/null || true
+
+# --- parse args: --filter <substring> ---
+FILTER=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --filter)
+            [ "$#" -ge 2 ] || { echo "usage: $0 [--filter <substring>]" >&2; exit 2; }
+            FILTER="$2"; shift 2 ;;
+        *)
+            echo "usage: $0 [--filter <substring>]" >&2; exit 2 ;;
+    esac
+done
 
 SCRIPT="${BASH_SOURCE[0]:-$0}"
 ROOT="$(cd "$(dirname "$SCRIPT")/.." && pwd)"
@@ -27,19 +44,34 @@ chmod +x "$BINDIR/ssh"
 
 HOST=testhost
 PASS=0; FAIL=0; C=0
+MATCHED=0
 OUT="$TMP/out"; ERR="$TMP/err"; LOGFILE=""
 
 newlog() { C=$((C+1)); LOGFILE="$TMP/n$C.log"; : > "$LOGFILE"; }
 
-run_guard() { # <logfile> <args...> — reads $? and $OUT/$ERR afterwards
+# should_run <name> — honour --filter: return 0 if this named case runs,
+# 1 if it is skipped (and count it toward MATCHED when it runs).
+should_run() {
+    if [ -n "$FILTER" ]; then
+        case "$1" in
+            *"$FILTER"*) MATCHED=$((MATCHED+1)); return 0 ;;
+            *) return 1 ;;
+        esac
+    fi
+    return 0
+}
+
+run_guard() { # <logfile> <args...> — runs guard; sets global RC, writes $OUT/$ERR
     local logfile="$1"; shift
+    RC=0
     if [ -n "${DENY_FILE:-}" ]; then
         PATH="$BINDIR:$PATH" SSH_GUARD_LOG="$logfile" SSH_GUARD_DENY="$DENY_FILE" \
-            "$GUARD" "$@" >"$OUT" 2>"$ERR"
+            "$GUARD" "$@" >"$OUT" 2>"$ERR" || RC=$?
     else
         PATH="$BINDIR:$PATH" SSH_GUARD_LOG="$logfile" \
-            "$GUARD" "$@" >"$OUT" 2>"$ERR"
+            "$GUARD" "$@" >"$OUT" 2>"$ERR" || RC=$?
     fi
+    return 0
 }
 
 count() { PASS=$((PASS+1)); printf '  ok     %s\n' "$1"; }
@@ -52,8 +84,9 @@ assert_line_count() { local n; n=$(wc -l < "$1" | tr -d ' '); if [ "$n" -eq "$2"
 
 check_deny() { # <cmd>
     local cmd="$1"
+    should_run "refuse: $cmd" || return 0
     newlog
-    run_guard "$LOGFILE" "$HOST" -- "$cmd"; RC=$?
+    run_guard "$LOGFILE" "$HOST" -- "$cmd"
     assert_rc 3 "refuse: $cmd"
     assert_empty "$OUT" "  ssh not reached ($cmd)"
     assert_contains "$ERR" "DENIED" "  refusal reason on stderr ($cmd)"
@@ -63,8 +96,9 @@ check_deny() { # <cmd>
 
 check_pass() { # <cmd>
     local cmd="$1"
+    should_run "pass: $cmd" || return 0
     newlog
-    run_guard "$LOGFILE" "$HOST" -- "$cmd"; RC=$?
+    run_guard "$LOGFILE" "$HOST" -- "$cmd"
     assert_rc 0 "pass: $cmd"
     assert_contains "$OUT" "ARG:$HOST" "  ssh called with host ($cmd)"
     assert_contains "$OUT" "ARG:$cmd" "  ssh called with command ($cmd)"
@@ -99,53 +133,77 @@ check_deny "cat /etc/sysupgrade.conf"   # path contains deny token 'sysupgrade'
 check_deny "cat /proc/mtd"              # path contains deny token 'mtd'
 
 echo "== usage (exit 4) =="
-newlog; run_guard "$LOGFILE"; RC=$?
-assert_rc 4 "usage: no args"
-assert_line_count "$LOGFILE" 0 "no log line on usage (no args)"
-newlog; run_guard "$LOGFILE" "$HOST"; RC=$?
-assert_rc 4 "usage: no --"
-assert_line_count "$LOGFILE" 0 "no log line on usage (no --)"
-newlog; run_guard "$LOGFILE" "$HOST" --; RC=$?
-assert_rc 4 "usage: empty command"
-assert_line_count "$LOGFILE" 0 "no log line on usage (empty cmd)"
+if should_run "usage: no args"; then
+    newlog; run_guard "$LOGFILE"
+    assert_rc 4 "usage: no args"
+    assert_line_count "$LOGFILE" 0 "no log line on usage (no args)"
+fi
+if should_run "usage: no --"; then
+    newlog; run_guard "$LOGFILE" "$HOST"
+    assert_rc 4 "usage: no --"
+    assert_line_count "$LOGFILE" 0 "no log line on usage (no --)"
+fi
+if should_run "usage: empty command"; then
+    newlog; run_guard "$LOGFILE" "$HOST" --
+    assert_rc 4 "usage: empty command"
+    assert_line_count "$LOGFILE" 0 "no log line on usage (empty cmd)"
+fi
 
 echo "== log: default path (SSH_GUARD_LOG unset) =="
-D="$(mktemp -d "$BASE/ssh-guard-cwd.XXXXXX")"
-( cd "$D" && PATH="$BINDIR:$PATH" "$GUARD" "$HOST" -- logread >/dev/null 2>"$TMP/deferr" ); RC=$?
-assert_rc 0 "default log: pass call"
-assert_contains "$D/session.log" " | PASS | $HOST | logread" "default log path ./session.log"
-rm -r -- "$D"
+if should_run "default log: pass call"; then
+    D="$(mktemp -d "$BASE/ssh-guard-cwd.XXXXXX")"
+    RC=0
+    ( cd "$D" && PATH="$BINDIR:$PATH" "$GUARD" "$HOST" -- logread >/dev/null 2>"$TMP/deferr" ) || RC=$?
+    assert_rc 0 "default log: pass call"
+    assert_contains "$D/session.log" " | PASS | $HOST | logread" "default log path ./session.log"
+    rm -r -- "$D"
+fi
 
 echo "== log: append across calls (pass then deny) =="
-newlog
-run_guard "$LOGFILE" "$HOST" -- "logread"; RC=$?; assert_rc 0 "append: first call passes"
-run_guard "$LOGFILE" "$HOST" -- "reboot";   RC=$?; assert_rc 3 "append: second call denied"
-assert_line_count "$LOGFILE" 2 "append: two lines total"
-assert_contains "$LOGFILE" " | PASS | $HOST | logread" "append: first line PASS"
-assert_contains "$LOGFILE" " | DENY | $HOST | reboot"   "append: second line DENY"
+if should_run "append: first call passes"; then
+    newlog
+    run_guard "$LOGFILE" "$HOST" -- "logread"; assert_rc 0 "append: first call passes"
+    run_guard "$LOGFILE" "$HOST" -- "reboot";   assert_rc 3 "append: second call denied"
+    assert_line_count "$LOGFILE" 2 "append: two lines total"
+    assert_contains "$LOGFILE" " | PASS | $HOST | logread" "append: first line PASS"
+    assert_contains "$LOGFILE" " | DENY | $HOST | reboot"   "append: second line DENY"
+fi
 
 echo "== log: timestamp format (UTC ISO-8601) =="
-newlog
-run_guard "$LOGFILE" "$HOST" -- "logread"; RC=$?
-assert_rc 0 "timestamp: pass"
-if grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z \| ' "$LOGFILE"; then
-    count "timestamp is UTC ISO-8601 (YYYY-MM-DDTHH:MM:SSZ)"
-else
-    fails "timestamp format unexpected: $(cat "$LOGFILE")"
+if should_run "timestamp: pass"; then
+    newlog
+    run_guard "$LOGFILE" "$HOST" -- "logread"
+    assert_rc 0 "timestamp: pass"
+    if grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z \| ' "$LOGFILE"; then
+        count "timestamp is UTC ISO-8601 (YYYY-MM-DDTHH:MM:SSZ)"
+    else
+        fails "timestamp format unexpected: $(cat "$LOGFILE")"
+    fi
 fi
 
 echo "== custom deny-list via SSH_GUARD_DENY (comments + trim + override) =="
 DENY_FILE="$TMP/deny.txt"
 printf '%s\n' '# comments allowed' '' '^echo secret$' '  opkg upgrade  ' > "$DENY_FILE"
-newlog; run_guard "$LOGFILE" "$HOST" -- "echo secret"; RC=$?
-assert_rc 3 "custom deny: 'echo secret' matches ^echo secret$"
-assert_line_count "$LOGFILE" 1 "custom deny: one DENY line"
-newlog; run_guard "$LOGFILE" "$HOST" -- "opkg upgrade"; RC=$?
-assert_rc 3 "custom deny: 'opkg upgrade' (line trimmed, overrides builtin)"
-newlog; run_guard "$LOGFILE" "$HOST" -- "echo hello"; RC=$?
-assert_rc 0 "custom deny: 'echo hello' allowed"
-assert_contains "$OUT" "ARG:echo hello" "custom deny: allowed command reached ssh"
+if should_run "custom deny: 'echo secret' matches ^echo secret$"; then
+    newlog; run_guard "$LOGFILE" "$HOST" -- "echo secret"
+    assert_rc 3 "custom deny: 'echo secret' matches ^echo secret$"
+    assert_line_count "$LOGFILE" 1 "custom deny: one DENY line"
+fi
+if should_run "custom deny: 'opkg upgrade' (line trimmed, overrides builtin)"; then
+    newlog; run_guard "$LOGFILE" "$HOST" -- "opkg upgrade"
+    assert_rc 3 "custom deny: 'opkg upgrade' (line trimmed, overrides builtin)"
+fi
+if should_run "custom deny: 'echo hello' allowed"; then
+    newlog; run_guard "$LOGFILE" "$HOST" -- "echo hello"
+    assert_rc 0 "custom deny: 'echo hello' allowed"
+    assert_contains "$OUT" "ARG:echo hello" "custom deny: allowed command reached ssh"
+fi
 unset DENY_FILE
+
+if [ -n "$FILTER" ] && [ "$MATCHED" -eq 0 ]; then
+    echo "no tests matched filter '$FILTER'" >&2
+    exit 1
+fi
 
 echo
 printf 'passed: %d, failed: %d\n' "$PASS" "$FAIL"
