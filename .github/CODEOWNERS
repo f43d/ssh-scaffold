@@ -5,3 +5,5 @@ bin/ssh-guard @f43d
 install.sh @f43d
 templates/opencode.ssh-workspace.jsonc @f43d
 templates/AGENTS.ssh-workspace.md @f43d
+tests/ @f43d
+.github/workflows/ @f43d

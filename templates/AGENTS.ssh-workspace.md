@@ -8,7 +8,7 @@ The guard rails below are mandatory.
 1. Route every remote command through `ssh-guard <host> -- '<cmd>'` — never
    bare `ssh`/`scp`/`sftp`/`rsync`. `bin/ssh-guard`'s deny-list is the authority.
 2. Read `profile.md` + `HANDOFF.md` and grep `journal/` before acting. Run
-   read-only or `--dry-run` diagnostics first — no plan needed for those.
+   read-only diagnostics first — no plan needed for those.
 3. Every state change goes through plan/go: a numbered plan, then an explicit
    "go". Privileged-list steps are user-run copy-paste only, never automated.
 4. Zero-secret persistence: never write passwords, keys, or `.env` contents into

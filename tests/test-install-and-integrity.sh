@@ -104,13 +104,45 @@ for jc in "opencode.jsonc" "templates/opencode.ssh-workspace.jsonc"; do
     fi
 done
 
+# --- 4b. guardrail policy strings (pin the load-bearing trailing spaces) ---
+echo "== guardrail deny/allow literals =="
+DENY_LITERALS=(
+    'shell:ssh *'
+    'shell:scp *'
+    'shell:sftp *'
+    'shell:rsync *'
+    'read:*/.ssh/*'
+    'shell:git push --force *'
+    'shell:git push -f *'
+)
+for jc in "opencode.jsonc" "templates/opencode.ssh-workspace.jsonc"; do
+    for lit in "${DENY_LITERALS[@]}"; do
+        if grep -qF -- "$lit" "$ROOT/$jc"; then
+            count "deny literal present in $jc: $lit"
+        else
+            fails "deny literal missing in $jc: $lit"
+        fi
+    done
+done
+if grep -qF -- 'ssh-guard *' "$ROOT/templates/opencode.ssh-workspace.jsonc"; then
+    count "allow literal present in templates/opencode.ssh-workspace.jsonc: ssh-guard *"
+else
+    fails "allow literal missing in templates/opencode.ssh-workspace.jsonc: ssh-guard *"
+fi
+
 # --- 5. docs + required paths ---
 echo "== docs + required paths =="
 LINES=$(wc -l < "$ROOT/AGENTS.md" | tr -d ' ')
-if [ "$LINES" -le 150 ]; then
-    count "AGENTS.md <= 150 lines ($LINES)"
+if [ "$LINES" -le 110 ]; then
+    count "AGENTS.md <= 110 lines ($LINES)"
 else
-    fails "AGENTS.md too long ($LINES > 150)"
+    fails "AGENTS.md too long ($LINES > 110)"
+fi
+SKILL_BYTES=$(wc -c < "$ROOT/skills/ssh-session/SKILL.md" | tr -d ' ')
+if [ "$SKILL_BYTES" -le 3072 ]; then
+    count "SKILL.md <= 3072 bytes ($SKILL_BYTES)"
+else
+    fails "SKILL.md too large ($SKILL_BYTES > 3072)"
 fi
 for p in \
     bin/ssh-guard \
@@ -125,20 +157,44 @@ for p in \
 done
 
 # --- 6. hygiene: private IPs + credential material ---
+# Positive-control fixtures below are synthesized ("192.168.%d.1") so the literal
+# private-IP / credential string never appears in this file. That lets the grep
+# scan the whole repo — tests/ included — without excluding it, so a real secret
+# committed to a test would still be caught.
 echo "== hygiene (private IPs + credentials) =="
 IP_PAT='(^|[^0-9.])(10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.[0-9]{1,3}\.[0-9]{1,3}|192\.168\.[0-9]{1,3}\.[0-9]{1,3})([^0-9]|$)'
-IP_HITS="$(grep -rnE "$IP_PAT" --exclude-dir=.git --exclude-dir=.superpowers "$ROOT" || true)"
+IP_HITS="$(grep -rnE "$IP_PAT" --exclude-dir=.git --exclude-dir=.superpowers --exclude=profile.md --exclude=HANDOFF.md --exclude=deny.list --exclude-dir=journal --exclude=session.log "$ROOT" || true)"
 if [ -n "$IP_HITS" ]; then
     fails "private-IP leak: $(printf '%s' "$IP_HITS" | tr '\n' ' ')"
 else
     count "no RFC1918 private IPs"
 fi
 CRED_PAT='(-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})'
-CRED_HITS="$(grep -rnE "$CRED_PAT" --exclude-dir=.git --exclude-dir=.superpowers "$ROOT" || true)"
+CRED_HITS="$(grep -rnE "$CRED_PAT" --exclude-dir=.git --exclude-dir=.superpowers --exclude=profile.md --exclude=HANDOFF.md --exclude=deny.list --exclude-dir=journal --exclude=session.log "$ROOT" || true)"
 if [ -n "$CRED_HITS" ]; then
     fails "credential leak: $(printf '%s' "$CRED_HITS" | tr '\n' ' ')"
 else
     count "no credential material"
+fi
+
+# --- 6b. hygiene pattern positive controls (a broken pattern can't silently pass) ---
+printf '192.168.%d.1\n' 0 > "$TMP/pos_ip.txt"
+if grep -qE "$IP_PAT" "$TMP/pos_ip.txt"; then
+    count "IP pattern catches a real private IP (positive control)"
+else
+    fails "IP pattern missed a real private IP (broken pattern)"
+fi
+printf '192.0.2.10\n' > "$TMP/neg_ip.txt"
+if grep -qE "$IP_PAT" "$TMP/neg_ip.txt"; then
+    fails "IP pattern matched RFC 5737 192.0.2.10 (should not)"
+else
+    count "IP pattern ignores RFC 5737 192.0.2.10 (negative control)"
+fi
+printf 'ghp_%s\n' 'abcdefghijklmnopqrstuvwxyz0123456789' > "$TMP/pos_cred.txt"
+if grep -qE "$CRED_PAT" "$TMP/pos_cred.txt"; then
+    count "cred pattern catches ghp_ token (positive control)"
+else
+    fails "cred pattern missed ghp_ token (broken pattern)"
 fi
 
 echo

@@ -37,7 +37,8 @@ generated, add `.gitignore` entries only for editor droppings.
 - `shellcheck bin/ssh-guard install.sh tests/*.sh`
 - `HOME=$(mktemp -d) bash install.sh`
 
-Run the first three and shellcheck before committing; the last is a sandboxed
+Run the first three before committing; `shellcheck` runs in CI only (not
+installed locally, per D2); the last is a sandboxed `HOME=$(mktemp -d)`
 install dry-run (no real `$HOME` writes).
 
 ## 5. Prohibitions + alternatives
