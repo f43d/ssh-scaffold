@@ -1,0 +1,40 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // ssh-scaffold development guardrails.
+  //
+  // Every shell command prompts first. The raw SSH tools are hard-denied at the
+  // policy level below, so all remote access must go through
+  // `ssh-guard <host> -- <cmd>` (there is no read-only/dry-run flag to allow).
+
+  "permissions": [
+    // Broad rules first, specific rules last — OpenCode's last match wins.
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "*", "effect": "ask" },
+
+    // Routine, read-only / harmless commands run without prompting.
+    { "action": "shell", "resource": "git status *", "effect": "allow" },
+    { "action": "shell", "resource": "git diff *", "effect": "allow" },
+    { "action": "shell", "resource": "git log *", "effect": "allow" },
+    { "action": "shell", "resource": "bash tests/test-ssh-guard.sh *", "effect": "allow" },
+    { "action": "shell", "resource": "bash tests/test-install-and-integrity.sh *", "effect": "allow" },
+    { "action": "shell", "resource": "shellcheck *", "effect": "allow" },
+
+    // Explicit asks — kept last so a future broader allow can't silently open them.
+    { "action": "shell", "resource": "bash install.sh *", "effect": "ask" },
+    { "action": "shell", "resource": "git push *", "effect": "ask" }
+  ],
+
+  "policies": [
+    // Hard-deny the raw SSH tools. The trailing space after ssh/scp/sftp/rsync
+    // is load-bearing: "shell:ssh *" matches `ssh <args>` but NOT
+    // `ssh-guard <host> -- <cmd>`. Do not remove it.
+    { "action": "tool.use", "resource": "shell:ssh *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:scp *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:sftp *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:rsync *", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*/.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push --force *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push -f *", "effect": "deny" }
+  ]
+}

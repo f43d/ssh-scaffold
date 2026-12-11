@@ -1,0 +1,38 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // Scaffolded into each per-host SSH workspace (as opencode.jsonc).
+  //
+  // The raw SSH tools are hard-denied at the policy level below, so 100% of
+  // remote access must go through `ssh-guard <host> -- <cmd>` — the only shell
+  // command allow-listed here.
+
+  "permissions": [
+    // Everything outside the workspace prompts; every shell command prompts;
+    // only the guarded ssh wrapper is allow-listed.
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "ssh-guard *", "effect": "allow" }
+  ],
+
+  "policies": [
+    // Hard-deny the raw SSH tools. The trailing space after ssh/scp/sftp/rsync
+    // is load-bearing: "shell:ssh *" matches `ssh <args>` but NOT
+    // `ssh-guard <host> -- <cmd>`. Do not remove it.
+    { "action": "tool.use", "resource": "shell:ssh *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:scp *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:sftp *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:rsync *", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*/.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push --force *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push -f *", "effect": "deny" }
+  ],
+
+  "compaction": {
+    "auto": true,
+    "keep": {
+      "tokens": 15000
+    },
+    "buffer": "15%"
+  }
+}

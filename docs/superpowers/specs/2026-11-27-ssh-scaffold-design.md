@@ -1,3 +1,5 @@
+> Status: Historical Design Archive
+> Superseded by the V2 hardening plan; do not treat as active spec — read-only.
 # ssh-scaffold — Design
 
 Date: 2026-11-27
@@ -56,7 +58,7 @@ The entry point mirrors the existing `/new-project` shortcut: run `/new-ssh
 
 ## Constraints
 
-- Control plane is `192.168.1.95` (agent-lxc); targets are registered in
+- Control plane is `<CONTROL_PLANE_IP>` (agent-lxc); targets are registered in
   `~/.ssh/config`. Never touch the PVE host.
 - Router (ImmortalWrt): root-only user model, Dropbear (not OpenSSH),
   authorized keys in `/etc/dropbear/authorized_keys`, `/tmp` and `/var/run` are
@@ -200,7 +202,7 @@ Mirrors `/new-project`:
 
 1. **Key** — if `~/.ssh/<host>_agent` missing, generate it. Print `.pub` and
    STOP: user adds it on the target (router: `/etc/dropbear/authorized_keys`
-   with `--from 192.168.1.95` restriction if supported; LXC/VPS:
+   with `--from <CONTROL_PLANE_IP>` restriction if supported; LXC/VPS:
    `authorized_keys`). Resume on confirmation.
 2. **Register host** — append the `Host <host>` block to `~/.ssh/config`
    (BatchMode, IdentitiesOnly, ConnectTimeout, ServerAliveInterval). Verify
@@ -243,7 +245,7 @@ task.
    `session.log` line. It is a tripwire, not a shell parser; plan/go and
    SAFE_PATHS remain instruction-level on top of it. The deny-list lives in
    the host profile so router vs server variants differ.
-2. **Router facts:** ImmortalWrt at `192.168.1.1`; control plane `192.168.1.95`
+2. **Router facts:** ImmortalWrt at `<ROUTER_IP>`; control plane `<CONTROL_PLANE_IP>`
    has no key or password access yet. Router onboarding (user adds the agent
    key to `/etc/dropbear/authorized_keys`) is the final step of this build,
    followed by a real end-to-end smoke test. The router-variant profile and

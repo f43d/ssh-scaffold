@@ -51,7 +51,7 @@ Do this in order, pausing for the user where noted:
    Print `~/.ssh/<host>_agent.pub` and the exact manual add for the class, then
    STOP until the user confirms:
    - **router** (Dropbear): `cat >> /etc/dropbear/authorized_keys`, then `chmod 600`;
-     if the build supports it, prefix the key line with `from="192.168.1.95"` so only
+     if the build supports it, prefix the key line with `from="<CONTROL_PLANE_IP>"` so only
      the control plane can use it.
    - **server**: append to the `agent` user's `~/.ssh/authorized_keys`, `chmod 600`.
    The `-C "<host>-agent-key"` comment is load-bearing (README's revoke-by-comment
@@ -87,6 +87,10 @@ Do this in order, pausing for the user where noted:
 6. **Fill the host repo.** The clone ships the full scaffold (`bin/ssh-guard`,
    `AGENTS.md`, `templates/`, `README.md`, `install.sh`, `tests/` — keep what it
    ships). Confirm `bin/ssh-guard` is present — if not, STOP. Then:
+   - Copy `templates/opencode.ssh-workspace.jsonc` → `opencode.jsonc` (the
+     per-host workspace guardrails) and `templates/AGENTS.ssh-workspace.md` →
+     `AGENTS.md`, overwriting the scaffold's dev-oriented `AGENTS.md`. Both copy
+     over the in-repo `templates/*` source, not inline content.
    - Ask class → copy `templates/profile.router.md` or `templates/profile.server.md`
      to `profile.md`; fill `Host`/`IP`/`Port`/`User`/`Key` (`Key: ~/.ssh/<host>_agent`,
      or the existing key in case (b)) from the SSH facts.

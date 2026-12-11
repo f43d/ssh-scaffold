@@ -1,13 +1,13 @@
 # test-new-ssh-reuse — `/new-ssh` decision-table trace
 
-Manual, prompt-driven test. The logic under test lives in `command/new-ssh.md` (its
+Manual, prompt-driven test. The logic under test lives in `commands/new-ssh.md` (its
 decision table + steps 1–4); there is no executable CLI to run. The executor does a
 **paper walk-through**: read the real `~/.ssh/config` and `~/work/`, resolve each
 case against the command's decision table, and record the verdict. **No real SSH, no
 key generation, no file writes outside the repo** — `ssh-keygen`/`ssh`/`git` are only
 reasoned about, never invoked.
 
-## Decision table under test (from `command/new-ssh.md`)
+## Decision table under test (from `commands/new-ssh.md`)
 
 | If | Then |
 |----|------|
